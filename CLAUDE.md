@@ -1,72 +1,99 @@
-# Relief
+# Relief — Project Rules
 
-> A browser-based tool that converts any image into a 3D-printable STL heightmap, with live Three.js preview and configurable output parameters.
+Image → 3D relief → STL. A single-purpose browser tool.
 
-## Tech Stack
+**Live: https://relief.subnodes.net**
 
-- **Runtime:** Browser-only — no build step, no server
-- **UI:** React 18 (CDN UMD), vanilla `createElement` (no JSX/Babel)
-- **Styling:** Tailwind CSS (CDN)
-- **3D Engine:** Three.js r128 (CDN) + OrbitControls
-- **Export:** Binary STL via DataView / Blob
+## What this is
 
-## Project Structure
+Upload an image. Its luminance becomes height. You get a 3D relief you can
+orbit, and a binary STL you can download and 3D print.
+
+Everything runs in the browser. There is **no server logic**: no login, no
+database, no API key, no upload. The image never leaves the visitor's machine.
+
+## Layout
 
 ```
-260206/
-  dist/
-    index.html    HTML shell — CDN script tags, <div id="root">
-    style.css     Range input theming (Tailwind handles the rest)
-    app.js        All React + Three.js application logic
-  docs/
-    PRD.md                         Product Requirements Document
-  features/
-    INDEX.md                       Feature status tracking
-    README.md                      Spec format guide
-    RLF-1-image-to-stl-converter.md
-  .claude/
-    rules/                         Auto-applied coding standards
-    skills/                        Invocable workflow commands
-    agents/                        Sub-agent configs
-    settings.json
+Relief/
+  app/          the current app — Next.js 16, static export
+  260206/       ARCHIVE. The original 2026-02 vanilla-JS build. Do not develop here.
+  features/     INDEX.md + specs (RLF-N)
+  deploy/       nginx.conf + deploy.sh
+  projects/     sample images and test output, not shipped
 ```
 
-## Development Workflow
+## Stack
 
-1. `/requirements` — Create or update feature specs
-2. `/architecture` — Design technical approach (no code)
-3. `/frontend` — Implement UI/logic in the HTML file
-4. `/qa` — Test against acceptance criteria
-5. `/deploy` — Publish (GitHub Pages, Netlify, or static host)
+- Next.js 16 with `output: "export"` — `npm run build` writes plain files to `app/out/`
+- React Three Fiber v9 + Three.js + drei
+- shadcn/ui (badge, button, label, slider, switch), Tailwind CSS v4
+- Zustand for state
 
-## Feature Tracking
-
-All features tracked in `features/INDEX.md`. Feature IDs use the prefix `RLF-`.
-
-## Key Conventions
-
-- **Three files:** `index.html` (shell), `style.css` (range input styles), `app.js` (all React + Three.js logic)
-- **CDN-only deps:** Never add npm packages; add CDN `<script>` tags to `index.html`
-- **React without JSX:** Use `createElement` (aliased as `h`) everywhere
-- **No backend:** This is a 100% client-side tool — no auth, no server, no database
-- **Feature IDs:** RLF-1, RLF-2, etc. (sequential)
-- **Commits:** `feat(RLF-X): description`, `fix(RLF-X): description`
-- **Copyright:** © 2026 New Media Studio
-
-## Build & Test Commands
+## Tests
 
 ```bash
-# No build step. Open directly in browser:
-open dist/index.html
-
-# Or serve locally to avoid CORS on file:// protocol:
-python3 -m http.server 8080
+cd app && npm test
 ```
 
-## Product Context
+`test:mesh` builds the geometry without a DOM and proves the exported solid is
+watertight, has outward-facing normals, and that base thickness adds real
+material (148 checks). `test:tiff` proves TIFF decoding works on a real file.
 
-@docs/PRD.md
+## Deploy
 
-## Feature Overview
+```bash
+./deploy/deploy.sh
+```
 
-@features/INDEX.md
+Builds, rsyncs `app/out/` to `/var/www/relief` on Hetzner (159.69.34.90),
+then reloads Nginx. **No container and no port** — Nginx serves the files
+straight from disk.
+
+The HTTPS certificate for `relief.subnodes.net` already exists and Certbot
+renews it.
+
+## Gotchas
+
+- **`add_header` in nginx does not merge.** A `location` block that calls
+  `add_header` throws away every `add_header` inherited from the `server`
+  block. So `snippets/security-headers.conf` must be re-included inside each
+  `location` that adds a header. This silently dropped all security headers on
+  the first deploy of RLF-6.
+- **`next.config.mjs` `headers()` does nothing on a static export.** All
+  response headers come from Nginx.
+- **Do not set both `expires` and `add_header Cache-Control`** in one location,
+  or nginx sends `Cache-Control` twice.
+- **Relief also still lives inside helloWorld** as module HELLO-5
+  (`helloWorld/src/modules/relief/`). The two copies are independent now. A fix
+  in one does not reach the other. Decide per change whether both need it.
+- **A stepped heightfield is not watertight if you only emit the step between
+  neighbours.** At every corner where four columns of different heights meet,
+  the step quads are perpendicular and their vertical edges never pair up,
+  leaving a vertical slit. Pixel mode therefore emits each column as a complete
+  closed box. `npm run test:mesh` catches this class of bug.
+- **Watertight for a union of solids means edges are *balanced*, not unique.**
+  Abutting boxes legitimately share a face, so requiring exactly two triangles
+  per edge is the wrong test. Check that each directed edge has the same count
+  as its reverse.
+- **Height scale and base thickness are RATIOS to the model's width, which is 1
+  unit.** So 0.08 means "8% as deep as the piece is wide". This was not obvious
+  and the original defaults (height 5, base 1) were wildly outside any usable
+  range — a relief five times deeper than it was wide. If a value looks like it
+  belongs in millimetres, it is wrong.
+- **Sliders over a ratio range need to be logarithmic.** A linear 0-20 slider
+  put every usable relief depth in its bottom 1%. `sliderToHeight` /
+  `heightToSlider` in `store.ts` handle the mapping.
+- **Stretching a height field to full range does not stop it looking flat.**
+  A photo of stone bunches nearly every pixel into one narrow band; stretching
+  only moves the two end points. Histogram equalisation (`spreadDepth`) is what
+  opens the middle up. Order is stretch, then spread, then gamma — bending a
+  bunched field just moves the bunch.
+- The relief mesh is normalised to **1 unit wide**, so the grid and camera here
+  are much tighter than helloWorld's room-scale defaults.
+
+## Conventions
+
+- Feature IDs: `RLF-N`. Check `features/INDEX.md` for the next free one.
+- Commits: `type(RLF-N): description`
+- Copyright line: `© [year] subnodes.net`
