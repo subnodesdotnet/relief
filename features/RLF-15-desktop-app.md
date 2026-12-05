@@ -24,7 +24,7 @@ the history of `subnodesdotnet/relief`, whose tip was the 2026-02 archive build
 - [x] Load an image, see the relief (owner tested 2026-12-05)
 - [x] STL download lands in ~/Downloads (owner tested 2026-12-05)
 - [x] Works with Wi-Fi off (owner tested 2026-12-05)
-- [ ] Windows + Linux installers build in GitHub Actions
+- [x] Windows + Linux installers build in GitHub Actions (desktop-v1.0.0, one draft, 7 files)
 
 ## Known limits
 - Not code-signed. Default Tauri icon.
