@@ -36,10 +36,11 @@ Live: https://relief.subnodes.net
 | RLF-13 | Background mask + the limit of one photograph | In Review | [Spec](RLF-13-background-mask.md) | 2026-09-26 |
 | RLF-14 | Photometric stereo — real geometry from 3+ lit photos | In Review | [Spec](RLF-14-photometric-stereo.md) | 2026-09-26 |
 | RLF-15 | Desktop app (Mac, Windows, Linux) via Tauri | In Review | [Spec](RLF-15-desktop-app.md) | 2026-12-05 |
+| RLF-16 | SEO basics (meta, robots, sitemap, share image) | In Review | [Spec](RLF-16-seo-basics.md) | 2026-12-09 |
 
 <!-- Add features above this line -->
 
-## Next Available ID: RLF-16
+## Next Available ID: RLF-17
 
 ## Stack
 
